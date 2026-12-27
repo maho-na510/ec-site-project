@@ -11,7 +11,7 @@ import Button from '../components/shared/Button';
 const WishlistPage: React.FC = () => {
   const { data: wishlist, isLoading } = useWishlist();
   const removeFromWishlist = useRemoveFromWishlist();
-  const { addItem } = useCart();
+  const { addToCart } = useCart();
   const navigate = useNavigate();
 
   if (isLoading) {
@@ -46,7 +46,7 @@ const WishlistPage: React.FC = () => {
               onAddToCart={() => {
                 const product = item.product;
                 if (product.isActive && !product.isSuspended && product.stockQuantity > 0) {
-                  addItem(item.productId, 1);
+                  addToCart(item.productId, 1);
                 }
               }}
               onNavigate={() => navigate(`/products/${item.productId}`)}
