@@ -27,7 +27,7 @@ class ReportGenerationService
             $csvContent = $this->generateInventoryCsv($products);
 
             // Save to storage
-            Storage::put($filepath, $csvContent);
+            Storage::disk('local')->put($filepath, $csvContent);
 
             $rowCount = $products->count();
 
@@ -43,7 +43,7 @@ class ReportGenerationService
                 'filepath' => $filepath,
                 'row_count' => $rowCount,
                 'file_size' => strlen($csvContent),
-                'download_url' => Storage::url($filepath),
+                'download_url' => Storage::disk('local')->url($filepath),
             ];
         } catch (\Exception $e) {
             Log::error('Failed to generate inventory report', [
@@ -135,7 +135,7 @@ class ReportGenerationService
                 $filepath = "reports/{$filename}";
 
                 $csvContent = $this->generateInventoryCsv($products);
-                Storage::put($filepath, $csvContent);
+                Storage::disk('local')->put($filepath, $csvContent);
 
                 $results[] = [
                     'admin_id'   => $admin->id,
@@ -194,7 +194,7 @@ class ReportGenerationService
             $csvContent = $this->generateSalesCsv($salesLogs);
 
             // Save to storage
-            Storage::put($filepath, $csvContent);
+            Storage::disk('local')->put($filepath, $csvContent);
 
             $rowCount = $salesLogs->count();
 
@@ -211,7 +211,7 @@ class ReportGenerationService
                 'filepath' => $filepath,
                 'row_count' => $rowCount,
                 'file_size' => strlen($csvContent),
-                'download_url' => Storage::url($filepath),
+                'download_url' => Storage::disk('local')->url($filepath),
             ];
         } catch (\Exception $e) {
             Log::error('Failed to generate sales report', [
@@ -265,15 +265,15 @@ class ReportGenerationService
 
     public function cleanupOldReports(int $daysToKeep = 30): int
     {
-        $files = Storage::files('reports');
+        $files = Storage::disk('local')->files('reports');
         $deletedCount = 0;
         $cutoffDate = now()->subDays($daysToKeep);
 
         foreach ($files as $file) {
-            $lastModified = Storage::lastModified($file);
+            $lastModified = Storage::disk('local')->lastModified($file);
 
             if ($lastModified < $cutoffDate->timestamp) {
-                Storage::delete($file);
+                Storage::disk('local')->delete($file);
                 $deletedCount++;
             }
         }
@@ -288,16 +288,16 @@ class ReportGenerationService
 
     public function getAvailableReports(): array
     {
-        $files = Storage::files('reports');
+        $files = Storage::disk('local')->files('reports');
         $reports = [];
 
         foreach ($files as $file) {
             $reports[] = [
                 'filename' => basename($file),
                 'filepath' => $file,
-                'size' => Storage::size($file),
-                'created_at' => Storage::lastModified($file),
-                'download_url' => Storage::url($file),
+                'size' => Storage::disk('local')->size($file),
+                'created_at' => Storage::disk('local')->lastModified($file),
+                'download_url' => Storage::disk('local')->url($file),
             ];
         }
 

@@ -56,6 +56,6 @@ class ProductImage extends Model
             return $this->image_url;
         }
 
-        return Storage::disk('public')->url($this->image_url);
+        return Storage::url($this->image_url);
     }
 }

@@ -193,7 +193,7 @@ class ImageUploadService
      */
     private function getDisk(): string
     {
-        return config('filesystems.product_images', 'public');
+        return config('filesystems.default');
     }
 
     /**
