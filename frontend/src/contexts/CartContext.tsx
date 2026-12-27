@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { Cart } from '@app-types/index';
 import { cartService } from '@services/cartService';
 import { useAuth } from './AuthContext';
+import LoginRequiredModal from '../components/shared/LoginRequiredModal';
 
 interface CartContextType {
   cart: Cart | null;
@@ -20,7 +21,8 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [cart, setCart] = useState<Cart | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const { isAuthenticated, isAdmin } = useAuth();
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const { isAuthenticated, isAdmin, isLoading: isAuthLoading } = useAuth();
 
   // Load cart when user logs in
   useEffect(() => {
@@ -46,6 +48,11 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const addToCart = async (productId: number, quantity: number) => {
+    if (!isAuthLoading && !isAuthenticated) {
+      setShowLoginModal(true);
+      throw new Error('ログインが必要です');
+    }
+
     setIsLoading(true);
     try {
       const updatedCart = await cartService.addItem(productId, quantity);
@@ -101,7 +108,12 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     refreshCart,
   };
 
-  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+  return (
+    <CartContext.Provider value={value}>
+      {children}
+      {showLoginModal && <LoginRequiredModal onClose={() => setShowLoginModal(false)} />}
+    </CartContext.Provider>
+  );
 };
 
 export const useCart = (): CartContextType => {
