@@ -102,4 +102,22 @@ class OrderTest < ActiveSupport::TestCase
       assert_equal expected_total, @order.calculate_total
     end
   end
+
+  test "cancel! should restore stock in product_id order to avoid deadlock" do
+    first, second = [products(:one), products(:two)].sort_by(&:id)
+    order = Order.new(user: @user, shipping_address: "123 Test St")
+    # わざとIDの大きい商品から順に登録する
+    [second, first].each do |product|
+      order.order_items.build(product: product, quantity: 1, price_at_purchase: product.price)
+    end
+    order.save!
+
+    restored_ids = []
+    Product.stub_any_instance(:add_stock!, ->(_quantity) { restored_ids << id }) do
+      order.cancel!
+    end
+
+    assert_equal [first.id, second.id], restored_ids
+  end
+  
 end

@@ -34,7 +34,7 @@ class Order < ApplicationRecord
 
   def cancel!
     raise "Cannot cancel order in #{status} status" unless can_be_cancelled?
-    order_items.each { |item| item.product.add_stock!(item.quantity) }
+    order_items.sort_by(&:product_id).each { |item| item.product.add_stock!(item.quantity) }
     update!(status: 'cancelled')
   end
 
