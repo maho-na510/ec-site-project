@@ -42,7 +42,7 @@ class ReportGenerationServiceTest extends TestCase
         $this->assertTrue($result['success']);
         $this->assertEquals('inventory_report_2026-01-01.csv', $result['filename']);
         $this->assertEquals(3, $result['row_count']);
-        Storage::assertExists("reports/{$result['filename']}");
+        Storage::disk('local')->assertExists("reports/{$result['filename']}");
     }
 
     /** 商品が0件でもレポートは生成される */
@@ -78,7 +78,7 @@ class ReportGenerationServiceTest extends TestCase
         // それぞれのファイルが生成されているか確認
         foreach ($result['reports'] as $report) {
             $this->assertArrayHasKey('filename', $report);
-            Storage::assertExists("reports/{$report['filename']}");
+            Storage::disk('local')->assertExists("reports/{$report['filename']}");
         }
     }
 
@@ -123,8 +123,8 @@ class ReportGenerationServiceTest extends TestCase
     public function test_cleanup_removes_old_reports(): void
     {
         // ダミーのレポートファイルを作成
-        Storage::put('reports/old_report.csv', 'content');
-        Storage::put('reports/new_report.csv', 'content');
+        Storage::disk('local')->put('reports/old_report.csv', 'content');
+        Storage::disk('local')->put('reports/new_report.csv', 'content');
 
         // 古いファイルのタイムスタンプを変更（31日前）
         // Storage::fake はファイルの更新日時変更ができないため、

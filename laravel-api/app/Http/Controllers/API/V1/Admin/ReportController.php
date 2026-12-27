@@ -112,14 +112,14 @@ class ReportController extends Controller
         try {
             $filepath = "reports/{$validated['filename']}";
 
-            if (!Storage::exists($filepath)) {
+            if (!Storage::disk('local')->exists($filepath)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Report file not found',
                 ], 404);
             }
 
-            return Storage::download($filepath);
+            return Storage::disk('local')->download($filepath);
         } catch (\Exception $e) {
             Log::error('Failed to download report: ' . $e->getMessage());
             return response()->json([

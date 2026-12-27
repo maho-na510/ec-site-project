@@ -19,27 +19,49 @@ class ImageUploadService
      */
     public function uploadProductImages(Product $product, array $images): array
     {
-        $uploadedImages = [];
-        $displayOrder = 0;
+        $validFiles = [];
+        foreach ($images as $image) {
+            if ($image instanceof UploadedFile) {
+                $this->validateImage($image);
+                $validFiles[] = $image;
+            }
+        }
+
+        if (empty($validFiles)) {
+            return [];
+        }
+
+        $records = [];
+        $uploadedPaths = [];
+        $now = now();
 
         try {
-            foreach ($images as $image) {
-                if ($image instanceof UploadedFile) {
-                    $uploadedImage = $this->uploadImage($image, $product, $displayOrder);
-                    $uploadedImages[] = $uploadedImage;
-                    $displayOrder++;
-                }
+            foreach ($validFiles as $displayOrder => $file) {
+                $filename = $this->generateFilename($file);
+                $path = $file->storeAs('products/' . $product->id, $filename, $this->getDisk());
+                $uploadedPaths[] = $path;
+
+                $records[] = [
+                    'product_id'    => $product->id,
+                    'image_url'     => $path,
+                    'display_order' => $displayOrder,
+                    'created_at'    => $now,
+                    'updated_at'    => $now,
+                ];
             }
+
+            ProductImage::insert($records);
         } catch (\Exception $e) {
-            // 失敗した時点でそれまでにアップロードしたファイルをすべて削除
-            foreach ($uploadedImages as $uploaded) {
-                Storage::disk('public')->delete($uploaded->image_url);
-                $uploaded->delete();
-            }
+            // 途中で失敗したら、それまでに保存したファイルをすべて削除
+            // （DBは最後に一括登録するため、途中失敗時にレコードは残らない）
+            Storage::disk($this->getDisk())->delete($uploadedPaths);
             throw $e;
         }
 
-        return $uploadedImages;
+        return ProductImage::where('product_id', $product->id)
+            ->orderBy('display_order')
+            ->get()
+            ->all();
     }
 
     /**
@@ -62,7 +84,7 @@ class ImageUploadService
         $path = $file->storeAs(
             'products/' . $product->id,
             $filename,
-            'public'
+            $this->getDisk()
         );
         try {
             return ProductImage::create([
@@ -72,7 +94,7 @@ class ImageUploadService
             ]);
         } catch (\Exception $e) {
             // DBへの保存が失敗したら、アップロード済みファイルを削除して元に戻す
-            Storage::disk('public')->delete($path);
+            Storage::disk($this->getDisk())->delete($path);
             throw $e;
         }
     }
@@ -86,8 +108,9 @@ class ImageUploadService
     public function deleteImage(ProductImage $image): bool
     {
         // Delete file from storage
-        if (Storage::disk('public')->exists($image->image_url)) {
-            Storage::disk('public')->delete($image->image_url);
+        $disk = $this->getDisk();
+        if (Storage::disk($disk)->exists($image->image_url)) {
+            Storage::disk($disk)->delete($image->image_url);
         }
 
         // Delete database record
@@ -161,6 +184,16 @@ class ImageUploadService
         $random = Str::random(8);
 
         return "{$timestamp}_{$random}.{$extension}";
+    }
+
+    /**
+     * Get storage disk name from config.
+     *
+     * @return string
+     */
+    private function getDisk(): string
+    {
+        return config('filesystems.default');
     }
 
     /**
