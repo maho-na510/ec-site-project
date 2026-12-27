@@ -21,9 +21,8 @@ class ReportGenerationService
             $products = Product::with('category')
                 ->orderBy('category_id')
                 ->orderBy('name')
-                ->cursor();
-
-            $rowCount = Product::count();
+                ->orderBy('id')
+                ->lazy();
 
             // Generate CSV content
             $csvContent = $this->generateInventoryCsv($products);
@@ -129,7 +128,8 @@ class ReportGenerationService
                     ->where('created_by_admin_id', $admin->id)
                     ->orderBy('category_id')
                     ->orderBy('name')
-                    ->cursor();
+                    ->orderBy('id')
+                    ->lazy();
 
                 $rowCount = Product::where('created_by_admin_id', $admin->id)->count();
                 // ファイル名に使えない文字を除去
