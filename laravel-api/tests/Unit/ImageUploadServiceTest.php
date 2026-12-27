@@ -84,29 +84,24 @@ class ImageUploadServiceTest extends TestCase
     // 異常系: 複数枚の途中で失敗したとき、それまでのファイルとDBレコードが全て消える
     public function test_all_cleaned_up_when_upload_fails_midway(): void
     {
-        $files = [
-            UploadedFile::fake()->image('image1.png', 100, 100),
-            UploadedFile::fake()->image('image2.png', 100, 100),
-            UploadedFile::fake()->image('image3.png', 100, 100),
-        ];
-
-        // 3回目のuploadImageで例外を投げるサブクラスをその場で作る
-        $service = new class extends ImageUploadService {
-            private int $callCount = 0;
-
-            public function uploadImage(UploadedFile $file, Product $product, int $displayOrder = 0): ProductImage
+        // 3枚目だけ、保存しようとすると例外を投げるファイルにする
+        $source = UploadedFile::fake()->image('image3.png', 100, 100);
+        $failingFile = new class($source->getRealPath(), 'image3.png', 'image/png', null, true) extends UploadedFile {
+            public function storeAs($path, $name = null, $options = [])
             {
-                $this->callCount++;
-                if ($this->callCount === 3) {
-                    throw new \RuntimeException('3枚目で失敗をシミュレート');
-                }
-                return parent::uploadImage($file, $product, $displayOrder);
+                throw new \RuntimeException('3枚目で失敗をシミュレート');
             }
         };
 
+        $files = [
+            UploadedFile::fake()->image('image1.png', 100, 100),
+            UploadedFile::fake()->image('image2.png', 100, 100),
+            $failingFile,
+        ];
+
         $threw = false;
         try {
-            $service->uploadProductImages($this->product, $files);
+            $this->service->uploadProductImages($this->product, $files);
         } catch (\RuntimeException $e) {
             $threw = true;
 
