@@ -32,21 +32,31 @@ class ImageUploadService
         }
 
         $records = [];
+        $uploadedPaths = [];
         $now = now();
-        foreach ($validFiles as $displayOrder => $file) {
-            $filename = $this->generateFilename($file);
-            $path = $file->storeAs('products/' . $product->id, $filename, 'public');
 
-            $records[] = [
-                'product_id'    => $product->id,
-                'image_url'     => $path,
-                'display_order' => $displayOrder,
-                'created_at'    => $now,
-                'updated_at'    => $now,
-            ];
+        try {
+            foreach ($validFiles as $displayOrder => $file) {
+                $filename = $this->generateFilename($file);
+                $path = $file->storeAs('products/' . $product->id, $filename, 'public');
+                $uploadedPaths[] = $path;
+
+                $records[] = [
+                    'product_id'    => $product->id,
+                    'image_url'     => $path,
+                    'display_order' => $displayOrder,
+                    'created_at'    => $now,
+                    'updated_at'    => $now,
+                ];
+            }
+
+            ProductImage::insert($records);
+        } catch (\Exception $e) {
+            // 途中で失敗したら、それまでに保存したファイルをすべて削除
+            // （DBは最後に一括登録するため、途中失敗時にレコードは残らない）
+            Storage::disk('public')->delete($uploadedPaths);
+            throw $e;
         }
-
-        ProductImage::insert($records);
 
         return ProductImage::where('product_id', $product->id)
             ->orderBy('display_order')
@@ -76,13 +86,17 @@ class ImageUploadService
             $filename,
             'public'
         );
-
-        // Create product image record
-        return ProductImage::create([
-            'product_id' => $product->id,
-            'image_url' => $path,
-            'display_order' => $displayOrder,
-        ]);
+        try {
+            return ProductImage::create([
+                'product_id' => $product->id,
+                'image_url' => $path,
+                'display_order' => $displayOrder,
+            ]);
+        } catch (\Exception $e) {
+            // DBへの保存が失敗したら、アップロード済みファイルを削除して元に戻す
+            Storage::disk('public')->delete($path);
+            throw $e;
+        }
     }
 
     /**

@@ -41,7 +41,9 @@ class OrderProcessingService
       # 決済失敗など: 注文が作成済みであればキャンセルして在庫を戻す
       if order
         begin
-          order.cancel!
+          ActiveRecord::Base.transaction do
+            order.cancel!
+          end
         rescue => cancel_error
           Rails.logger.error "Failed to cancel order #{order.id}: #{cancel_error.message}"
         end
@@ -97,7 +99,7 @@ class OrderProcessingService
 
       rows_updated = Product.where(id: product.id)
                             .where('stock_quantity >= ?', item.quantity)
-                            .update_all("stock_quantity = stock_quantity - #{item.quantity.to_i}")
+                            .update_all(["stock_quantity = stock_quantity - ?, updated_at = ?", item.quantity, Time.current])
 
       if rows_updated == 0
         raise InsufficientStockError,
