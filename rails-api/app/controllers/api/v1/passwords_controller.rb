@@ -14,19 +14,9 @@ module Api
           return
         end
 
-        user = User.active.find_by(email: email)
+        result = PasswordResetService.new(email: email).request_reset
 
-        # Always return success to prevent email enumeration
-        if user
-          token = generate_reset_token(user)
-          # In production, send email with reset link
-          # PasswordMailer.reset_password(user, token).deliver_later
-          Rails.logger.info "Password reset token for #{user.email}: #{token}"
-        end
-
-        render json: {
-          message: 'If an account exists with that email, password reset instructions have been sent'
-        }, status: :ok
+        render json: { message: result[:message] }, status: :ok
       end
 
       # POST /api/v1/passwords/reset
@@ -49,60 +39,28 @@ module Api
           return
         end
 
-        user = verify_reset_token(token)
+        result = PasswordResetService.new(
+          token: token,
+          password: new_password,
+          password_confirmation: password_confirmation
+        ).reset_password
 
-        unless user
+        if result[:success]
+          render json: { message: result[:message] }, status: :ok
+        elsif result[:errors]
+          render json: {
+            error: 'Password reset failed',
+            errors: result[:errors]
+          }, status: :unprocessable_entity
+        else
           render json: {
             error: 'Invalid or expired token',
             message: 'Please request a new password reset'
           }, status: :unauthorized
-          return
-        end
-
-        if user.update(password: new_password, password_confirmation: password_confirmation)
-          # Invalidate the reset token
-          invalidate_reset_token(token)
-
-          render json: {
-            message: 'Password reset successfully'
-          }, status: :ok
-        else
-          render json: {
-            error: 'Password reset failed',
-            errors: user.errors.messages
-          }, status: :unprocessable_entity
         end
       end
 
       private
-
-      def generate_reset_token(user)
-        token = SecureRandom.uuid
-        reset_key = "password_reset:#{token}"
-
-        Redis.current.setex(
-          reset_key,
-          1.hour.to_i,
-          { user_id: user.id, email: user.email }.to_json
-        )
-
-        token
-      end
-
-      def verify_reset_token(token)
-        reset_key = "password_reset:#{token}"
-        data = Redis.current.get(reset_key)
-
-        return nil unless data
-
-        user_data = JSON.parse(data)
-        User.active.find_by(id: user_data['user_id'])
-      end
-
-      def invalidate_reset_token(token)
-        reset_key = "password_reset:#{token}"
-        Redis.current.del(reset_key)
-      end
 
       def public_action?
         true
