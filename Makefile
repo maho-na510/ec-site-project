@@ -45,21 +45,22 @@ help:
 # Initial setup - run this once when first cloning the project
 setup:
 	@echo "Setting up EC Site project..."
-	@[ -f .env ] || cp .env.example .env
+	@cp .env.example .env
+	docker compose down -v
 	@echo "Building Docker containers..."
 	docker compose build
 	@echo "Starting MySQL, Redis, Mailpit and waiting for health checks..."
 	docker compose up -d --wait mysql redis mailpit
 	@echo "Running Rails setup..."
 	docker compose run --rm rails-api bundle install
-	docker compose run --rm rails-api bundle exec rails db:create db:migrate
+	-docker compose run --rm rails-api bundle exec rails db:create
+	docker compose run --rm rails-api bundle exec rails db:migrate
 	@echo "Setting up Rails test database..."
 	docker compose run --rm -e RAILS_ENV=test rails-api bundle exec rails db:create db:schema:load
 	@echo "Running Laravel setup..."
 	docker compose run --rm laravel-api composer install
 	docker compose run --rm laravel-api php artisan migrate
 	@echo "Installing frontend dependencies..."
-	docker compose run --rm frontend npm install
 	@echo "Seeding database..."
 	$(MAKE) seed
 	@echo "Setup complete! Run 'make start' to start the application."
